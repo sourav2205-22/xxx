@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(code) {
+      return code in ['USD', 'EUR', 'GBP', 'INR', 'AED', 'JPY', 'CAD', 'AUD'];
+    }
+
+    function isValidStatus(st) {
+      return st in ['Open', 'Partial', 'Escalated', 'Promised', 'Disputed', 'Paid', 'Written Off'];
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.currency is string && isValidCurrency(data.currency)
+        && data.refDate is string && data.refDate.size() == 10
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 100))
+        && (!('senderEmail' in data) || (data.senderEmail is string && data.senderEmail.size() <= 150))
+        && (!('senderPhone' in data) || (data.senderPhone is string && data.senderPhone.size() <= 40))
+        && (!('senderAddress' in data) || (data.senderAddress is string && data.senderAddress.size() <= 220))
+        && (!('paymentLink' in data) || (data.paymentLink is string && data.paymentLink.size() <= 300))
+        && (!('wireInstructions' in data) || (data.wireInstructions is string && data.wireInstructions.size() <= 300))
+        && (!('defaultTerms' in data) || (data.defaultTerms is string && data.defaultTerms.size() <= 60))
+        && data.annualInterestRate is number && data.annualInterestRate >= 0 && data.annualInterestRate <= 100
+        && data.flatLateFee is number && data.flatLateFee >= 0 && data.flatLateFee <= 100000
+        && data.gracePeriodDays is int && data.gracePeriodDays >= 0 && data.gracePeriodDays <= 365
+        && data.autoCalculateFees is bool
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInvoice(data, userId, workspaceId) {
+      return data.userId == userId
+        && data.workspaceId == workspaceId
+        && data.invoiceCode is string && data.invoiceCode.size() >= 1 && data.invoiceCode.size() <= 60
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 150))
+        && (!('contactName' in data) || (data.contactName is string && data.contactName.size() <= 100))
+        && (!('issueDate' in data) || (data.issueDate is string && data.issueDate.size() <= 10))
+        && data.dueDate is string && data.dueDate.size() == 10
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.status is string && isValidStatus(data.status)
+        && data.stage is int && data.stage >= 0 && data.stage <= 5
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.sampleEntry is bool
+        && data.followUpLogs is list && data.followUpLogs.size() <= 50
+        && (data.followUpLogs.size() == 0 || data.followUpLogs[0] is map)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReport(data, userId) {
+      return data.userId == userId
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 12000
+        && data.engineLabel is string && data.engineLabel.size() >= 1 && data.engineLabel.size() <= 80
+        && data.chartType in ['bars', 'donut', 'none']
+        && data.kpiLabels is list && data.kpiLabels.size() <= 8
+        && (data.kpiLabels.size() == 0 || data.kpiLabels[0] is string)
+        && data.kpiValues is list && data.kpiValues.size() <= 8
+        && (data.kpiValues.size() == 0 || data.kpiValues[0] is string)
+        && data.topInvoiceCodes is list && data.topInvoiceCodes.size() <= 10
+        && (data.topInvoiceCodes.size() == 0 || data.topInvoiceCodes[0] is string)
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId == userId
+        && data.themeMode in ['dark', 'light']
+        && data.glassIntensity in ['CRISP', 'BALANCED', 'ULTRA']
+        && data.languageCode in ['en', 'es', 'fr', 'de', 'hi', 'ar', 'ja']
+        && (!('activeWorkspaceId' in data) || (data.activeWorkspaceId is string && data.activeWorkspaceId.size() <= 128))
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/workspaces/{workspaceId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(workspaceId);
+      allow create: if isOwner(userId) && isValidId(workspaceId)
+        && incoming().keys().hasAll([
+          'userId', 'name', 'currency', 'refDate',
+          'annualInterestRate', 'flatLateFee', 'gracePeriodDays',
+          'autoCalculateFees', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'name', 'currency', 'refDate',
+          'businessName', 'contactName', 'senderEmail', 'senderPhone',
+          'senderAddress', 'paymentLink', 'wireInstructions', 'defaultTerms',
+          'annualInterestRate', 'flatLateFee', 'gracePeriodDays',
+          'autoCalculateFees', 'createdAt', 'updatedAt'
+        ])
+        && isValidWorkspace(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'currency', 'refDate',
+          'businessName', 'contactName', 'senderEmail', 'senderPhone',
+          'senderAddress', 'paymentLink', 'wireInstructions', 'defaultTerms',
+          'annualInterestRate', 'flatLateFee', 'gracePeriodDays',
+          'autoCalculateFees', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(workspaceId);
+
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId) && isValidId(workspaceId);
+        allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(invoiceId);
+        allow create: if isOwner(userId) && isValidId(workspaceId) && isValidId(invoiceId)
+          && incoming().keys().hasAll([
+            'userId', 'workspaceId', 'invoiceCode', 'clientName',
+            'dueDate', 'amount', 'status', 'stage', 'sampleEntry',
+            'followUpLogs', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'workspaceId', 'invoiceCode', 'clientName',
+            'clientEmail', 'contactName', 'issueDate', 'dueDate',
+            'amount', 'status', 'stage', 'notes', 'sampleEntry',
+            'followUpLogs', 'createdAt', 'updatedAt'
+          ])
+          && isValidInvoice(incoming(), userId, workspaceId);
+        allow update: if isOwner(userId) && isValidId(workspaceId) && isValidId(invoiceId)
+          && isValidInvoice(incoming(), userId, workspaceId)
+          && incoming().userId == existing().userId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'invoiceCode', 'clientName', 'clientEmail', 'contactName',
+            'issueDate', 'dueDate', 'amount', 'status', 'stage',
+            'notes', 'sampleEntry', 'followUpLogs', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(workspaceId) && isValidId(invoiceId);
+      }
+    }
+
+    match /users/{userId}/reports/{reportId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(reportId);
+      allow create: if isOwner(userId) && isValidId(reportId)
+        && incoming().keys().hasAll([
+          'userId', 'workspaceId', 'title', 'summary', 'engineLabel',
+          'chartType', 'kpiLabels', 'kpiValues', 'topInvoiceCodes', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'workspaceId', 'title', 'summary', 'engineLabel',
+          'chartType', 'kpiLabels', 'kpiValues', 'topInvoiceCodes', 'createdAt'
+        ])
+        && isValidReport(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(reportId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(prefId);
+      allow create: if isOwner(userId) && isValidId(prefId)
+        && incoming().keys().hasAll([
+          'userId', 'themeMode', 'glassIntensity', 'languageCode', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'themeMode', 'glassIntensity', 'languageCode', 'activeWorkspaceId', 'updatedAt'
+        ])
+        && isValidPreferences(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(prefId)
+        && isValidPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'themeMode', 'glassIntensity', 'languageCode', 'activeWorkspaceId', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left emerald facet of ClearAR monogram -->
+    <path
+        android:fillColor="#0D5C46"
+        android:pathData="M29,71L54,25L79,71H63.5L54,53L44.5,71H29Z" />
+    <!-- Right bright emerald facet -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M54,25L79,71H63.5L54,53V25Z" />
+    <!-- Subtle champagne highlight ridge -->
+    <path
+        android:fillColor="#E7CEA0"
+        android:fillAlpha="0.35"
+        android:pathData="M54,25L58.5,33.5L54,53L54,25Z" />
+    <!-- Signature champagne gold anchor dot -->
+    <path
+        android:fillColor="#E7CEA0"
+        android:pathData="M54,70.5a6.5,6.5 0 1,0 0,13a6.5,6.5 0 1,0 0,-13z" />
+</vector>

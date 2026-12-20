@@ -1,0 +1,6 @@
+{
+  "name": "ClearAR",
+  "description": "Real-time cross-platform accounts receivable recovery workspace with live aging analytics, statutory late-fee calculation, 5-stage escalation studio, and Gemini-powered AR analyst.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

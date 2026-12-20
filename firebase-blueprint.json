@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A user-owned accounts receivable workspace synced in real time across Android, iOS, Windows, and Web.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Workspace display name." },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "AED", "JPY", "CAD", "AUD"] },
+        "refDate": { "type": "string", "description": "Reference date in YYYY-MM-DD format." },
+        "businessName": { "type": "string" },
+        "contactName": { "type": "string" },
+        "senderEmail": { "type": "string" },
+        "senderPhone": { "type": "string" },
+        "senderAddress": { "type": "string" },
+        "paymentLink": { "type": "string" },
+        "wireInstructions": { "type": "string" },
+        "defaultTerms": { "type": "string" },
+        "annualInterestRate": { "type": "number" },
+        "flatLateFee": { "type": "number" },
+        "gracePeriodDays": { "type": "integer" },
+        "autoCalculateFees": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "currency", "refDate", "annualInterestRate", "flatLateFee", "gracePeriodDays", "autoCalculateFees", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "An accounts receivable invoice belonging to a workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "invoiceCode": { "type": "string", "description": "Human-readable invoice identifier such as INV-2026-101." },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "contactName": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Open", "Partial", "Escalated", "Promised", "Disputed", "Paid", "Written Off"] },
+        "stage": { "type": "integer" },
+        "notes": { "type": "string" },
+        "sampleEntry": { "type": "boolean" },
+        "followUpLogs": { "type": "array", "description": "Bounded list (max 50) of escalation log entries." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "workspaceId", "invoiceCode", "clientName", "dueDate", "amount", "status", "stage", "sampleEntry", "followUpLogs", "createdAt", "updatedAt"]
+    },
+    "SavedReport": {
+      "title": "SavedReport",
+      "description": "An executive AR analytics report saved from the ClearAR Analyst.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "engineLabel": { "type": "string" },
+        "chartType": { "type": "string", "enum": ["bars", "donut", "none"] },
+        "kpiLabels": { "type": "array" },
+        "kpiValues": { "type": "array" },
+        "topInvoiceCodes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "workspaceId", "title", "summary", "engineLabel", "chartType", "kpiLabels", "kpiValues", "topInvoiceCodes", "createdAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Cross-device UI preferences synced per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["dark", "light"] },
+        "glassIntensity": { "type": "string", "enum": ["CRISP", "BALANCED", "ULTRA"] },
+        "languageCode": { "type": "string", "enum": ["en", "es", "fr", "de", "hi", "ar", "ja"] },
+        "activeWorkspaceId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "themeMode", "glassIntensity", "languageCode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "User-isolated AR workspaces synced across platforms."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices inside a user workspace."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SavedReport" },
+      "description": "Saved executive AR analytics reports."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Synced theme, glass intensity, language, and active workspace preferences."
+    }
+  }
+}
